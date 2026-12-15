@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>文件关键词整理器</title>
+<style>
+  :root{
+    --bg:#f4f4f1; --panel:#ffffff; --ink:#1e211d; --muted:#6b6f68;
+    --line:#dedcd4; --accent:#45624a; --accent-ink:#ffffff; --weak:#eef1ea;
+    --warn:#8a5f18; --danger:#a13b3b;
+    --mono:"Cascadia Mono","Consolas","Courier New",monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#15171a; --panel:#1d2023; --ink:#e7e7e2; --muted:#9aa09a;
+      --line:#323639; --accent:#7fae8b; --accent-ink:#11140f; --weak:#242a24;
+      --warn:#d3a45c; --danger:#e08a8a;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    font-size:14px; line-height:1.65;
+  }
+  .app{max-width:960px; margin:0 auto; padding:26px 20px 90px}
+  header.head h1{font-size:21px; margin:0 0 6px; font-weight:600; letter-spacing:.4px}
+  header.head p{margin:0; color:var(--muted); font-size:13px}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:6px; margin-top:16px; padding:16px 18px}
+  .panel-head{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px}
+  .panel-head h2{font-size:15px; margin:0; font-weight:600; display:flex; align-items:center; gap:8px}
+  .num{display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center;
+       border-radius:50%; background:var(--accent); color:var(--accent-ink); font-size:12px; font-weight:600}
+  .row{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  .hint{color:var(--muted); font-size:12px; margin:8px 0 0}
+  .btn{appearance:none; border:1px solid var(--line); background:transparent; color:var(--ink);
+       padding:6px 12px; border-radius:4px; font-size:13px; font-family:inherit; cursor:pointer;
+       transition:background .15s, border-color .15s}
+  .btn:hover:not(:disabled){background:var(--weak)}
+  .btn:disabled{opacity:.4; cursor:not-allowed}
+  .btn.primary{background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:500}
+  .btn.primary:hover:not(:disabled){filter:brightness(1.07); background:var(--accent)}
+  .btn.sm{padding:2px 8px; font-size:12px}
+  .btn.danger{color:var(--danger)}
+  .badge{font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); color:var(--muted)}
+  .badge.ok{color:var(--accent); border-color:var(--accent)}
+  .badge.warn{color:var(--warn); border-color:var(--warn)}
+  .badge.none{color:var(--muted)}
+  .srcname{font-weight:500}
+  .dot{color:var(--muted); font-size:12px}
+
+  table{width:100%; border-collapse:collapse}
+  th,td{text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:middle}
+  th{font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td.idx{width:36px; color:var(--muted); font-family:var(--mono); font-size:12px}
+  td.ops{width:150px; white-space:nowrap; text-align:right}
+  td.ops .btn{margin-left:4px}
+  td.empty{color:var(--muted); font-size:13px; padding:18px 9px}
+  input[type=text]{width:100%; padding:5px 8px; border:1px solid var(--line); border-radius:4px;
+    background:var(--panel); color:var(--ink); font-family:inherit; font-size:13px}
+  input[type=text]:focus, select:focus{outline:none; border-color:var(--accent)}
+  select{padding:5px 8px; border:1px solid var(--line); border-radius:4px; background:var(--panel);
+    color:var(--ink); font-family:inherit; font-size:13px}
+  label.chk{display:inline-flex; align-items:center; gap:6px; font-size:13px; cursor:pointer}
+  .dirCell{white-space:nowrap}
+  .dirName{display:inline-block; max-width:190px; overflow:hidden; text-overflow:ellipsis;
+    vertical-align:middle; margin-right:8px}
+  .dirName.empty{color:var(--muted); font-style:normal}
+
+  .stats{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px}
+  .stat{flex:1 1 130px; border:1px solid var(--line); border-radius:5px; padding:9px 12px}
+  .stat b{display:block; font-size:20px; font-weight:600; line-height:1.3; font-family:var(--mono)}
+  .stat span{font-size:12px; color:var(--muted)}
+  .grp-dir{color:var(--muted); font-size:12px; display:block; margin-top:2px}
+  details{margin-top:10px; border:1px solid var(--line); border-radius:5px; padding:8px 12px}
+  summary{cursor:pointer; font-size:13px; color:var(--muted)}
+  details ul{margin:8px 0 0; padding-left:18px; max-height:230px; overflow:auto}
+  details li{font-family:var(--mono); font-size:12px; margin:2px 0; word-break:break-all}
+
+  #confirmBox{border:1px solid var(--warn); border-radius:5px; padding:12px 14px; margin-top:12px}
+  #confirmBox p{margin:0 0 10px; font-size:13px}
+  .progress{height:4px; background:var(--weak); border-radius:2px; margin-top:12px; overflow:hidden}
+  .progress > div{height:100%; width:0; background:var(--accent); transition:width .12s linear}
+  .log{margin-top:8px; max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:5px;
+    padding:8px 10px; font-family:var(--mono); font-size:12px; line-height:1.7; background:var(--panel)}
+  .log .line{display:flex; gap:8px; word-break:break-all}
+  .log .t{color:var(--muted); flex:none}
+  .log .s{flex:none; width:52px}
+  .log .s.ok{color:var(--accent)}
+  .log .s.fail{color:var(--danger)}
+  .log .s.skip{color:var(--warn)}
+  .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
+    background:var(--ink); color:var(--bg); padding:8px 16px; border-radius:4px; font-size:13px;
+    opacity:0; pointer-events:none; transition:opacity .2s}
+  .toast.show{opacity:.95}
+  .guide{margin-top:16px; border-top:1px solid var(--line); padding-top:12px}
+  .guide ol{margin:6px 0 0; padding-left:20px; color:var(--muted); font-size:12px}
+  .guide li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <h1>文件关键词整理器</h1>
+    <p>按关键词优先级把文件名命中的文件移动到指定文件夹。规则与文件夹选择保存在本机浏览器，不上传任何数据。</p>
+  </header>
+
+  <!-- 1 源文件夹 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2><span class="num">1</span>源文件夹</h2>
+      <div class="row">
+        <span id="srcBadge" class="badge none">未选择</span>
+        <button id="authSrc" class="btn sm" hidden>授权</button>
+        <button id="pickSrc" class="btn sm">选择文件夹</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="srcname" id="sourceName">未选择</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="chk"><input type="checkbox" id="recursive" checked /> 包含子文件夹</label>
+    </div>
+    <p class="hint">首次选择会弹出浏览器授权框，选择“允许查看和修改”，以便移动文件。</p>
+  </section>
+
+  <!-- 2 规则 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2><span class="num">2</span>关键词与目标文件夹</h2>
+      <button id="addRule" class="btn sm">新增规则</button>
+    </div>
+    <p id="srcFirst" class="hint" style="margin:0 0 10px" hidden>请先在上方选择源目录，再配置规则与目标目录。</p>
+    <table>
+      <thead>
+        <tr><th>优先级</th><th>关键词</th><th>目标文件夹</th><th style="text-align:right">操作</th></tr>
+      </thead>
+      <tbody id="rulesBody"></tbody>
+    </table>
+    <p class="hint">一行一条规则，自上而下匹配，先命中者优先。一条规则可填多个关键词，用逗号或空格分隔，命中任意一个即归入该行的文件夹。</p>
+    <div class="row" style="margin-top:12px">
+      <label class="chk"><input type="checkbox" id="ignoreCase" checked /> 忽略大小写</label>
+      <span class="dot">目标已存在同名文件：</span>
+      <select id="conflict">
+        <option value="rename">自动重命名（加序号）</option>
+        <option value="skip">跳过不覆盖</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- 3 预览 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2><span class="num">3</span>预览</h2>
+      <button id="scanBtn" class="btn">扫描并预览</button>
+    </div>
+    <div id="previewBox"></div>
+  </section>
+
+  <!-- 4 执行 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2><span class="num">4</span>执行</h2>
+    </div>
+    <div class="row">
+      <button id="moveBtn" class="btn primary" disabled>开始移动</button>
+      <button id="clearLog" class="btn" hidden>清空记录</button>
+    </div>
+    <div id="confirmBox" hidden>
+      <p id="confirmText"></p>
+      <div class="row">
+        <button id="confirmOk" class="btn primary">确认移动</button>
+        <button id="confirmCancel" class="btn">取消</button>
+      </div>
+    </div>
+    <div id="progressWrap" class="progress" hidden><div id="progressBar"></div></div>
+    <div id="logWrap" hidden style="margin-top:14px">
+      <div class="row" style="justify-content:space-between">
+        <span class="hint" style="margin:0">执行记录</span>
+        <button id="copyLog" class="btn sm">复制记录</button>
+      </div>
+      <div id="log" class="log"></div>
+    </div>
+
+    <div class="guide">
+      <p class="hint" style="margin:0">使用要点</p>
+      <ol>
+        <li>需用 Chrome 或 Edge 打开本文件，双击即可；其他浏览器不支持读取本地文件夹。</li>
+        <li>规则与文件夹选择自动保存，重开页面后点一次“授权/选择文件夹”即可恢复。</li>
+        <li>移动会改变文件真实位置，执行前先看预览；记录区可复制留档，便于手工复原。</li>
+        <li>目标文件夹不能设在源文件夹的子目录内（扫描时会自动跳过这些目录）。</li>
+      </ol>
+    </div>
+  </section>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ---------------- 基础工具 ---------------- */
+  const $ = function(s){ return document.querySelector(s); };
+  const uid = function(){
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+      : 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  };
+  const sleep = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+  const stamp = function(){
+    const d = new Date();
+    const p = function(n){ return n < 10 ? '0' + n : '' + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  };
+  let toastTimer = null;
+  function toast(text){
+    const t = $('#toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2400);
+  }
+
+  /* ---------------- 记忆：IndexedDB 存目录句柄 ---------------- */
+  const DB_NAME = 'fileKeywordOrganizer';
+  const STORE = 'handles';
+  let dbPromise = null;
+  function openDB(){
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function(resolve, reject){
+      let req;
+      try { req = indexedDB.open(DB_NAME, 1); }
+      catch (e) { reject(e); return; }
+      req.onupgradeneeded = function(){ req.result.createObjectStore(STORE); };
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+    return dbPromise;
+  }
+  function idbSet(key, val){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(val, key);
+        tx.oncomplete = function(){ resolve(true); };
+        tx.onerror = function(){ reject(tx.error); };
+      });
+    }).catch(function(e){ console.warn('目录记忆写入失败', e); });
+  }
+  function idbGet(key){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        const tx = db.transaction(STORE, 'readonly');
+        const rq = tx.objectStore(STORE).get(key);
+        rq.onsuccess = function(){ resolve(rq.result || null); };
+        rq.onerror = function(){ reject(rq.error); };
+      });
+    }).catch(function(){ return null; });
+  }
+  function idbDel(key){
+    return openDB().then(function(db){
+      return new Promise(function(resolve){
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(key);
+        tx.oncomplete = function(){ resolve(true); };
+      });
+    }).catch(function(){ return false; });
+  }
+
+  /* ---------------- 状态与本地存储 ---------------- */
+  const state = {
+    rules: [],
+    ignoreCase: true,
+    recursive: true,
+    conflict: 'rename',
+    sourceName: ''
+  };
+  const handles = { source: null, dirs: Object.create(null) };
+  const STORE_KEY = 'fo.state.v1';
+  let saveTimer = null;
+
+  function persistNow(){
+    try{
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        rules: state.rules,
+        ignoreCase: state.ignoreCase,
+        recursive: state.recursive,
+        conflict: state.conflict,
+        sourceName: state.sourceName
+      }));
+    } catch(e){ /* 忽略 */ }
+  }
+  function persist(){
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persistNow, 250);
+  }
+  function restoreState(){
+    let raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch(e){ return; }
+    if (!raw) return;
+    let o;
+    try { o = JSON.parse(raw); } catch(e){ return; }
+    if (Array.isArray(o.rules)){
+      state.rules = o.rules.map(function(r){
+        return { id: r && r.id ? r.id : uid(), keywords: (r && r.keywords) || '', dirName: (r && r.dirName) || '' };
+      });
+    }
+    if (typeof o.ignoreCase === 'boolean') state.ignoreCase = o.ignoreCase;
+    if (typeof o.recursive === 'boolean') state.recursive = o.recursive;
+    if (o.conflict === 'rename' || o.conflict === 'skip') state.conflict = o.conflict;
+    if (typeof o.sourceName === 'string') state.sourceName = o.sourceName;
+  }
+
+  /* ---------------- 权限 ---------------- */
+  async function permOf(h){
+    if (!h) return 'none';
+    if (typeof h.queryPermission !== 'function') return 'granted';
+    try { return await h.queryPermission({ mode: 'readwrite' }); }
+    catch(e){ return 'prompt'; }
+  }
+  async function askPerm(h){
+    if (!h || typeof h.requestPermission !== 'function') return true;
+    try { return (await h.requestPermission({ mode: 'readwrite' })) === 'granted'; }
+    catch(e){ return false; }
+  }
+  async function ensureRW(h, label){
+    if (!h) return false;
+    if ((await permOf(h)) === 'granted') return true;
+    const ok = await askPerm(h);
+    if (!ok) toast((label || '文件夹') + ' 未获得写入授权');
+    return ok;
+  }
+
+  /* ---------------- 渲染：源文件夹 ---------------- */
+  async function renderSource(){
+    const badge = $('#srcBadge');
+    const authBtn = $('#authSrc');
+    const nameEl = $('#sourceName');
+    $('#srcFirst').hidden = !!handles.source;
+    if (!handles.source){
+      badge.className = 'badge none';
+      badge.textContent = '未选择';
+      authBtn.hidden = true;
+      nameEl.textContent = state.sourceName ? state.sourceName + '（已记忆，需重新选择）' : '未选择';
+      return;
+    }
+    nameEl.textContent = handles.source.name;
+    const p = await permOf(handles.source);
+    if (p === 'granted'){
+      badge.className = 'badge ok';
+      badge.textContent = '已授权';
+      authBtn.hidden = true;
+    } else {
+      badge.className = 'badge warn';
+      badge.textContent = '需授权';
+      authBtn.hidden = false;
+    }
+  }
+
+  /* ---------------- 渲染：规则表 ---------------- */
+  function makeOpBtn(text, disabled, handler, extra){
+    const b = document.createElement('button');
+    b.className = 'btn sm' + (extra ? ' ' + extra : '');
+    b.textContent = text;
+    b.disabled = !!disabled;
+    b.addEventListener('click', handler);
+    return b;
+  }
+
+  function renderRules(){
+    const body = $('#rulesBody');
+    body.textContent = '';
+    if (!state.rules.length){
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.className = 'empty';
+      td.colSpan = 4;
+      td.textContent = '尚未添加规则。点“新增规则”，填写关键词并选择目标文件夹。';
+      tr.appendChild(td);
+      body.appendChild(tr);
+      return;
+    }
+    state.rules.forEach(function(rule, i){
+      const tr = document.createElement('tr');
+
+      const tdIdx = document.createElement('td');
+      tdIdx.className = 'idx';
+      tdIdx.textContent = String(i + 1).padStart(2, '0');
+      tr.appendChild(tdIdx);
+
+      const tdKw = document.createElement('td');
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.value = rule.keywords;
+      inp.placeholder = '如：发票, 合同, 报销单';
+      inp.addEventListener('input', function(){
+        rule.keywords = inp.value;
+        persist();
+        invalidate(true);
+      });
+      tdKw.appendChild(inp);
+      tr.appendChild(tdKw);
+
+      const tdDir = document.createElement('td');
+      tdDir.className = 'dirCell';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'dirName' + (handles.dirs[rule.id] ? '' : ' empty');
+      nameSpan.textContent = handles.dirs[rule.id] ? '目录' : '未选择';
+      nameSpan.title = rule.dirName || '未选择';
+      const pickBtn = document.createElement('button');
+      pickBtn.className = 'btn sm';
+      pickBtn.textContent = handles.dirs[rule.id] ? '更换' : '选择';
+      pickBtn.addEventListener('click', function(){ pickRuleDir(i); });
+      tdDir.appendChild(nameSpan);
+      tdDir.appendChild(pickBtn);
+      tr.appendChild(tdDir);
+
+      const tdOps = document.createElement('td');
+      tdOps.className = 'ops';
+      tdOps.appendChild(makeOpBtn('↑', i === 0, function(){ moveRule(i, -1); }));
+      tdOps.appendChild(makeOpBtn('↓', i === state.rules.length - 1, function(){ moveRule(i, 1); }));
+      tdOps.appendChild(makeOpBtn('删除', false, function(){ removeRule(i); }, 'danger'));
+      tr.appendChild(tdOps);
+
+      body.appendChild(tr);
+    });
+  }
+
+  function moveRule(i, delta){
+    const j = i + delta;
+    if (j < 0 || j >= state.rules.length) return;
+    const tmp = state.rules[i];
+    state.rules[i] = state.rules[j];
+    state.rules[j] = tmp;
+    persistNow();
+    renderRules();
+    invalidate(true);
+  }
+
+  function removeRule(i){
+    const rule = state.rules[i];
+    state.rules.splice(i, 1);
+    if (rule && handles.dirs[rule.id]) delete handles.dirs[rule.id];
+    if (rule) idbDel('dir:' + rule.id);
+    persistNow();
+    renderRules();
+    invalidate(true);
+  }
+
+  async function pickSrc(){
+    if (!window.showDirectoryPicker){ toast('当前浏览器不支持选择本地文件夹，请用 Chrome 或 Edge 打开'); return; }
+    try{
+      const h = await window.showDirectoryPicker({ id: 'fo-source', mode: 'readwrite' });
+      handles.source = h;
+      state.sourceName = h.name;
+      await idbSet('src', h);
+      persistNow();
+      await renderSource();
+      invalidate(true);
+    } catch(e){
+      if (e && e.name !== 'AbortError') toast('选择文件夹失败：' + e.message);
+    }
+  }
+
+  async function pickRuleDir(i){
+    if (!window.showDirectoryPicker){ toast('当前浏览器不支持选择本地文件夹，请用 Chrome 或 Edge 打开'); return; }
+    const rule = state.rules[i];
+    if (!rule) return;
+    try{
+      const h = await window.showDirectoryPicker({ id: 'fo-target', mode: 'readwrite' });
+      handles.dirs[rule.id] = h;
+      rule.dirName = h.name;
+      await idbSet('dir:' + rule.id, h);
+      persistNow();
+      renderRules();
+      invalidate(true);
+    } catch(e){
+      if (e && e.name !== 'AbortError') toast('选择文件夹失败：' + e.message);
+    }
+  }
+
+  /* ---------------- 匹配 ---------------- */
+  function splitKeywords(text){
+    return String(text || '').split(/[,，;；、\s]+/).map(function(s){ return s.trim(); }).filter(Boolean);
+  }
+  function matchKeywords(name, keywords){
+    const kws = splitKeywords(keywords);
+    if (!kws.length) return null;
+    const hay = state.ignoreCase ? name.toLowerCase() : name;
+    for (let i = 0; i < kws.length; i++){
+      const k = state.ignoreCase ? kws[i].toLowerCase() : kws[i];
+      if (k && hay.indexOf(k) !== -1) return kws[i];
+    }
+    return null;
+  }
+
+  /* ---------------- 扫描 ---------------- */
+  let scan = null;
+  let busyNow = false;
+
+  async function collectFiles(dir, recursive, exclude){
+    const out = [];
+    for await (const entry of dir.values()){
+      if (entry.kind === 'file'){
+        out.push({ handle: entry, parent: dir, name: entry.name, rel: entry.name });
+      } else if (recursive){
+        let skip = false;
+        for (let i = 0; i < exclude.length; i++){
+          try{
+            if (exclude[i] && await entry.isSameEntry(exclude[i])){ skip = true; break; }
+          } catch(e){ /* 忽略 */ }
+        }
+        if (skip) continue;
+        const sub = await collectFiles(entry, recursive, exclude);
+        for (let i = 0; i < sub.length; i++){
+          out.push({ handle: sub[i].handle, parent: sub[i].parent, name: sub[i].name, rel: entry.name + '\\' + sub[i].rel });
+        }
+      }
+    }
+    return out;
+  }
+
+  function setBusy(busy, text){
+    busyNow = !!busy;
+    if (busyNow){
+      ['#pickSrc', '#addRule', '#scanBtn', '#moveBtn'].forEach(function(sel){
+        const el = $(sel);
+        if (el) el.disabled = true;
+      });
+      if (text) toast(text);
+    } else {
+      refreshButtons();
+    }
+  }
+
+  function refreshButtons(){
+    if (busyNow) return;
+    const hasSrc = !!handles.source;
+    const b = $('#moveBtn');
+    if (b) b.disabled = !(scan && scan.plan.length);
+    const s = $('#scanBtn');
+    if (s) s.disabled = !hasSrc;
+    const a = $('#addRule');
+    if (a){
+      a.disabled = !hasSrc;
+      a.title = hasSrc ? '' : '请先选择源目录';
+    }
+  }
+
+  async function runScan(){
+    if (!handles.source){ toast('请先选择源文件夹'); return; }
+    if (!(await ensureRW(handles.source, '源文件夹'))) return;
+
+    const usable = [];
+    for (const rule of state.rules){
+      const h = handles.dirs[rule.id];
+      if (!h) continue;
+      if (!(await ensureRW(h, rule.dirName || '目标文件夹'))) continue;
+      usable.push({ rule: rule, handle: h });
+    }
+    if (!usable.length){ toast('至少为一条规则选择目标文件夹'); return; }
+
+    setBusy(true, '正在扫描…');
+    $('#previewBox').textContent = '';
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = '正在扫描，文件较多时请稍候…';
+    $('#previewBox').appendChild(p);
+
+    try{
+      const files = await collectFiles(handles.source, state.recursive, usable.map(function(x){ return x.handle; }));
+      buildPlan(files, usable);
+    } catch(e){
+      toast('扫描失败：' + e.message);
+      $('#previewBox').textContent = '';
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function buildPlan(files, usable){
+    const groups = usable.map(function(x){ return { rule: x.rule, handle: x.handle, items: [] }; });
+    const unmatched = [];
+    for (const f of files){
+      let hitGroup = null;
+      let hitKw = null;
+      for (const g of groups){
+        const kw = matchKeywords(f.name, g.rule.keywords);
+        if (kw !== null){ hitGroup = g; hitKw = kw; break; }
+      }
+      if (hitGroup){
+        hitGroup.items.push({ handle: f.handle, parent: f.parent, name: f.name, rel: f.rel, kw: hitKw });
+      } else {
+        unmatched.push(f);
+      }
+    }
+    const plan = [];
+    for (const g of groups){
+      for (const it of g.items){
+        plan.push({ file: it, rule: g.rule, target: g.handle });
+      }
+    }
+    scan = { files: files, groups: groups, unmatched: unmatched, plan: plan };
+    renderPreview();
+    refreshButtons();
+  }
+
+  function invalidate(silent){
+    const had = !!scan;
+    scan = null;
+    renderPreview();
+    refreshButtons();
+    if (had && !silent) toast('规则或文件夹已变更，请重新扫描');
+  }
+
+  /* ---------------- 预览渲染 ---------------- */
+  function renderPreview(){
+    const box = $('#previewBox');
+    box.textContent = '';
+    if (!scan){
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = '选择源文件夹并配置规则后，点“扫描并预览”。预览不改动任何文件。';
+      box.appendChild(p);
+      return;
+    }
+
+    const stats = document.createElement('div');
+    stats.className = 'stats';
+    const statData = [
+      ['扫描文件', scan.files.length],
+      ['将移动', scan.plan.length],
+      ['未命中', scan.unmatched.length]
+    ];
+    statData.forEach(function(pair){
+      const d = document.createElement('div');
+      d.className = 'stat';
+      const b = document.createElement('b');
+      b.textContent = String(pair[1]);
+      const s = document.createElement('span');
+      s.textContent = pair[0];
+      d.appendChild(b);
+      d.appendChild(s);
+      stats.appendChild(d);
+    });
+    box.appendChild(stats);
+
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const thr = document.createElement('tr');
+    ['优先级', '关键词', '目标文件夹', '命中'].forEach(function(t, idx){
+      const th = document.createElement('th');
+      th.textContent = t;
+      if (idx === 3) th.style.textAlign = 'right';
+      thr.appendChild(th);
+    });
+    thead.appendChild(thr);
+    table.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    scan.groups.forEach(function(g, i){
+      const tr = document.createElement('tr');
+      const td1 = document.createElement('td');
+      td1.className = 'idx';
+      td1.textContent = String(i + 1).padStart(2, '0');
+      const td2 = document.createElement('td');
+      td2.textContent = splitKeywords(g.rule.keywords).join('、') || '（空）';
+      const td3 = document.createElement('td');
+      td3.textContent = '目录';
+      td3.title = g.rule.dirName || '';
+      const td4 = document.createElement('td');
+      td4.textContent = String(g.items.length);
+      td4.style.textAlign = 'right';
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    box.appendChild(table);
+
+    scan.groups.forEach(function(g, i){
+      if (!g.items.length) return;
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = '第 ' + (i + 1) + ' 条规则命中文件（' + g.items.length + '）';
+      details.appendChild(summary);
+      const ul = document.createElement('ul');
+      g.items.slice(0, 300).forEach(function(it){
+        const li = document.createElement('li');
+        li.textContent = it.rel + (it.kw ? '  ← ' + it.kw : '');
+        ul.appendChild(li);
+      });
+      if (g.items.length > 300){
+        const li = document.createElement('li');
+        li.textContent = '……其余 ' + (g.items.length - 300) + ' 个文件未展开';
+        ul.appendChild(li);
+      }
+      details.appendChild(ul);
+      box.appendChild(details);
+    });
+
+    if (scan.unmatched.length){
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = '未命中文件（' + scan.unmatched.length + '），保持原位';
+      details.appendChild(summary);
+      const ul = document.createElement('ul');
+      scan.unmatched.slice(0, 300).forEach(function(f){
+        const li = document.createElement('li');
+        li.textContent = f.rel;
+        ul.appendChild(li);
+      });
+      if (scan.unmatched.length > 300){
+        const li = document.createElement('li');
+        li.textContent = '……其余 ' + (scan.unmatched.length - 300) + ' 个文件未展开';
+        ul.appendChild(li);
+      }
+      details.appendChild(ul);
+      box.appendChild(details);
+    }
+  }
+
+  /* ---------------- 移动 ---------------- */
+  async function existsIn(dir, name){
+    try{
+      await dir.getFileHandle(name);
+      return true;
+    } catch(e){
+      if (e && e.name === 'NotFoundError') return false;
+      return true;
+    }
+  }
+
+  async function uniqueName(dir, name){
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    const ext = dot > 0 ? name.slice(dot) : '';
+    for (let i = 1; i < 1000; i++){
+      const cand = base + ' (' + i + ')' + ext;
+      if (!(await existsIn(dir, cand))) return cand;
+    }
+    throw new Error('无法生成不重名的文件名');
+  }
+
+  async function moveOne(file, target){
+    if (file.parent && typeof file.parent.isSameEntry === 'function'){
+      try{
+        if (await file.parent.isSameEntry(target)) return { status: 'skipped', msg: '已在目标文件夹' };
+      } catch(e){ /* 忽略 */ }
+    }
+
+    let finalName = file.name;
+    if (await existsIn(target, finalName)){
+      if (state.conflict === 'skip') return { status: 'skipped', msg: '目标已有同名文件' };
+      finalName = await uniqueName(target, finalName);
+    }
+
+    if (typeof file.handle.move === 'function'){
+      try{
+        await file.handle.move(target, finalName);
+        return { status: 'moved', name: finalName };
+      } catch(e){
+        if (e && e.name === 'AbortError') throw e;
+      }
+    }
+
+    const srcFile = await file.handle.getFile();
+    const dest = await target.getFileHandle(finalName, { create: true });
+    let writable = null;
+    try{
+      writable = await dest.createWritable();
+      await writable.write(srcFile);
+      await writable.close();
+      writable = null;
+    } catch(e){
+      if (writable){ try{ await writable.abort(); } catch(x){} }
+      throw e;
+    }
+    await file.parent.removeEntry(file.name);
+    return { status: 'copied', name: finalName };
+  }
+
+  const logLines = [];
+  function pushLog(kind, text, className){
+    const row = document.createElement('div');
+    row.className = 'line';
+    const t = document.createElement('span');
+    t.className = 't';
+    t.textContent = stamp();
+    const s = document.createElement('span');
+    s.className = 's ' + className;
+    s.textContent = kind;
+    const m = document.createElement('span');
+    m.textContent = text;
+    row.appendChild(t); row.appendChild(s); row.appendChild(m);
+    const log = $('#log');
+    log.appendChild(row);
+    log.scrollTop = log.scrollHeight;
+    logLines.push('[' + t.textContent + '] ' + kind + ' ' + text);
+  }
+
+  function showConfirm(){
+    if (!scan || !scan.plan.length){ toast('没有可移动的文件'); return; }
+    const dirs = new Set();
+    scan.plan.forEach(function(p){ dirs.add(p.rule.dirName || '未命名'); });
+    const emptyRules = scan.groups.filter(function(g){ return !splitKeywords(g.rule.keywords).length; });
+    let text = '将把 ' + scan.plan.length + ' 个文件移动到 ' + dirs.size + ' 个文件夹，未命中的 '
+      + scan.unmatched.length + ' 个文件保持原位。';
+    if (state.conflict === 'skip') text += ' 目标已有同名文件时跳过。';
+    else text += ' 目标已有同名文件时自动加序号。';
+    if (emptyRules.length) text += ' 有 ' + emptyRules.length + ' 条规则未填关键词，不会命中任何文件。';
+    $('#confirmText').textContent = text;
+    $('#confirmBox').hidden = false;
+    $('#moveBtn').disabled = true;
+  }
+
+  function hideConfirm(){
+    $('#confirmBox').hidden = true;
+    refreshButtons();
+  }
+
+  async function executePlan(){
+    hideConfirm();
+    const items = scan.plan.slice();
+    let ok = 0, skipped = 0, failed = 0;
+
+    $('#logWrap').hidden = false;
+    $('#clearLog').hidden = false;
+    $('#progressWrap').hidden = false;
+    $('#progressBar').style.width = '0%';
+    setBusy(true, '正在移动…');
+
+    for (let i = 0; i < items.length; i++){
+      const item = items[i];
+      try{
+        const res = await moveOne(item.file, item.target);
+        const dirLabel = item.rule.dirName || '目标文件夹';
+        if (res.status === 'skipped'){
+          skipped++;
+          pushLog('跳过', item.file.rel + ' → ' + dirLabel + '（' + res.msg + '）', 'skip');
+        } else if (res.status === 'copied'){
+          ok++;
+          const note = res.name !== item.file.name ? '（重命名为 ' + res.name + '）' : '';
+          pushLog('已移动', item.file.rel + ' → ' + dirLabel + note, 'ok');
+        } else {
+          ok++;
+          const note = res.name !== item.file.name ? '（重命名为 ' + res.name + '）' : '';
+          pushLog('已移动', item.file.rel + ' → ' + dirLabel + note, 'ok');
+        }
+      } catch(e){
+        failed++;
+        pushLog('失败', item.file.rel + '（' + (e && e.message ? e.message : '未知错误') + '）', 'fail');
+      }
+      const pct = Math.round(((i + 1) / items.length) * 100);
+      $('#progressBar').style.width = pct + '%';
+      if (i % 20 === 0) await sleep(0);
+    }
+
+    setBusy(false);
+    pushLog('完成', '成功 ' + ok + ' 个，跳过 ' + skipped + ' 个，失败 ' + failed + ' 个', ok && !failed ? 'ok' : (failed ? 'fail' : 'skip'));
+    scan = null;
+    renderPreview();
+    refreshButtons();
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  function bind(){
+    $('#pickSrc').addEventListener('click', pickSrc);
+
+    $('#authSrc').addEventListener('click', async function(){
+      if (!handles.source) return;
+      const ok = await askPerm(handles.source);
+      if (ok){ await renderSource(); toast('授权完成'); }
+      else toast('未获得授权');
+    });
+
+    $('#addRule').addEventListener('click', function(){
+      state.rules.push({ id: uid(), keywords: '', dirName: '' });
+      persistNow();
+      renderRules();
+      invalidate(true);
+      const inputs = $('#rulesBody').querySelectorAll('input[type=text]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    });
+
+    $('#recursive').addEventListener('change', function(){
+      state.recursive = $('#recursive').checked;
+      persistNow();
+      invalidate(true);
+    });
+
+    $('#ignoreCase').addEventListener('change', function(){
+      state.ignoreCase = $('#ignoreCase').checked;
+      persistNow();
+      invalidate(true);
+    });
+
+    $('#conflict').addEventListener('change', function(){
+      state.conflict = $('#conflict').value;
+      persistNow();
+    });
+
+    $('#scanBtn').addEventListener('click', runScan);
+    $('#moveBtn').addEventListener('click', showConfirm);
+    $('#confirmOk').addEventListener('click', executePlan);
+    $('#confirmCancel').addEventListener('click', hideConfirm);
+
+    $('#clearLog').addEventListener('click', function(){
+      $('#log').textContent = '';
+      logLines.length = 0;
+      $('#logWrap').hidden = true;
+      $('#clearLog').hidden = true;
+      $('#progressWrap').hidden = true;
+    });
+
+    $('#copyLog').addEventListener('click', async function(){
+      const text = logLines.join('\n');
+      if (!text){ toast('暂无记录'); return; }
+      try{
+        await navigator.clipboard.writeText(text);
+        toast('已复制');
+      } catch(e){
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast('已复制');
+      }
+    });
+  }
+
+  /* ---------------- 初始化 ---------------- */
+  async function init(){
+    restoreState();
+    $('#ignoreCase').checked = state.ignoreCase;
+    $('#recursive').checked = state.recursive;
+    $('#conflict').value = state.conflict;
+
+    if (!window.showDirectoryPicker){
+      const warn = document.createElement('div');
+      warn.className = 'panel';
+      warn.style.borderColor = 'var(--warn)';
+      const p = document.createElement('p');
+      p.style.margin = '0';
+      p.style.fontSize = '13px';
+      p.textContent = '当前浏览器不支持本地文件夹读写。请用 Chrome 或 Edge 打开本文件（双击即可），再用它重新打开本页面。';
+      warn.appendChild(p);
+      document.querySelector('.app').insertBefore(warn, document.querySelector('.panel'));
+    }
+
+    bind();
+    renderRules();
+    renderPreview();
+    refreshButtons();
+    await renderSource();
+
+    const src = await idbGet('src');
+    if (src){
+      handles.source = src;
+      state.sourceName = src.name;
+      await renderSource();
+    }
+    for (const rule of state.rules){
+      const h = await idbGet('dir:' + rule.id);
+      if (h){
+        handles.dirs[rule.id] = h;
+        rule.dirName = h.name;
+      }
+    }
+    renderRules();
+    refreshButtons();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
