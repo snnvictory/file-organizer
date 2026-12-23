@@ -70,11 +70,24 @@
     vertical-align:middle; margin-right:8px}
   .dirName.empty{color:var(--muted); font-style:normal}
 
+  .pills{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:4px}
+  .pill{border:1px solid var(--line); border-radius:16px; padding:4px 14px; cursor:pointer;
+    font-size:13px; background:transparent; color:var(--ink); font-family:inherit}
+  .pill.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:500}
+  .pane{margin-top:14px}
+  .pane[hidden]{display:none}
+  .chips{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line);
+    border-radius:16px; padding:3px 12px; font-size:13px; cursor:pointer}
+  .chip input{accent-color:var(--accent); margin:0}
+  .targetRow{margin-top:12px}
+  .ckline{display:flex; align-items:center; gap:8px; font-size:12.5px; font-family:var(--mono); margin:2px 0; word-break:break-all}
+  .ckline input{accent-color:var(--accent); margin:0}
+
   .stats{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px}
   .stat{flex:1 1 130px; border:1px solid var(--line); border-radius:5px; padding:9px 12px}
   .stat b{display:block; font-size:20px; font-weight:600; line-height:1.3; font-family:var(--mono)}
   .stat span{font-size:12px; color:var(--muted)}
-  .grp-dir{color:var(--muted); font-size:12px; display:block; margin-top:2px}
   details{margin-top:10px; border:1px solid var(--line); border-radius:5px; padding:8px 12px}
   summary{cursor:pointer; font-size:13px; color:var(--muted)}
   details ul{margin:8px 0 0; padding-left:18px; max-height:230px; overflow:auto}
@@ -88,7 +101,7 @@
     padding:8px 10px; font-family:var(--mono); font-size:12px; line-height:1.7; background:var(--panel)}
   .log .line{display:flex; gap:8px; word-break:break-all}
   .log .t{color:var(--muted); flex:none}
-  .log .s{flex:none; width:52px}
+  .log .s{flex:none; width:56px}
   .log .s.ok{color:var(--accent)}
   .log .s.fail{color:var(--danger)}
   .log .s.skip{color:var(--warn)}
@@ -99,13 +112,15 @@
   .guide{margin-top:16px; border-top:1px solid var(--line); padding-top:12px}
   .guide ol{margin:6px 0 0; padding-left:20px; color:var(--muted); font-size:12px}
   .guide li{margin:3px 0}
+  .warnbox{border:1px solid var(--warn); border-radius:5px; padding:8px 12px; margin-top:10px;
+    font-size:12px; color:var(--warn)}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="head">
     <h1>文件关键词整理器</h1>
-    <p>按关键词优先级把文件名命中的文件移动到指定文件夹。规则与文件夹选择保存在本机浏览器，不上传任何数据。</p>
+    <p>按关键词、文件类型、后缀名、目录层级整理文件，或查找同名文件。五种方式共用一个源目录，配置保存在本机浏览器，不上传任何数据。</p>
   </header>
 
   <!-- 1 源文件夹 -->
@@ -124,23 +139,72 @@
     <div class="row" style="margin-top:10px">
       <label class="chk"><input type="checkbox" id="recursive" checked /> 包含子文件夹</label>
     </div>
-    <p class="hint">首次选择会弹出浏览器授权框，选择“允许查看和修改”，以便移动文件。</p>
+    <p class="hint">首次选择会弹出浏览器授权框，选择“允许查看和修改”，以便移动或删除文件。</p>
   </section>
 
-  <!-- 2 规则 -->
+  <!-- 2 整理方式 -->
   <section class="panel">
     <div class="panel-head">
-      <h2><span class="num">2</span>关键词与目标文件夹</h2>
-      <button id="addRule" class="btn sm">新增规则</button>
+      <h2><span class="num">2</span>整理方式</h2>
     </div>
-    <p id="srcFirst" class="hint" style="margin:0 0 10px" hidden>请先在上方选择源目录，再配置规则与目标目录。</p>
-    <table>
-      <thead>
-        <tr><th>优先级</th><th>关键词</th><th>目标文件夹</th><th style="text-align:right">操作</th></tr>
-      </thead>
-      <tbody id="rulesBody"></tbody>
-    </table>
-    <p class="hint">一行一条规则，自上而下匹配，先命中者优先。一条规则可填多个关键词，用逗号或空格分隔，命中任意一个即归入该行的文件夹。</p>
+    <p id="srcFirst" class="hint" style="margin:0 0 10px" hidden>请先在上方选择源目录，再配置整理方式。</p>
+    <div class="pills" id="modeTabs"></div>
+
+    <!-- 方式一：关键词规则 -->
+    <div class="pane" id="paneKeyword" hidden>
+      <div class="row" style="justify-content:space-between; margin-bottom:8px">
+        <span class="dot">一行一条规则，自上而下匹配，先命中者优先</span>
+        <button id="addRule" class="btn sm">新增规则</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>优先级</th><th>关键词</th><th>目标文件夹</th><th style="text-align:right">操作</th></tr>
+        </thead>
+        <tbody id="rulesBody"></tbody>
+      </table>
+      <p class="hint">一条规则可填多个关键词，用逗号或空格分隔，命中任意一个即归入该行的文件夹。</p>
+    </div>
+
+    <!-- 方式二：文件类型 -->
+    <div class="pane" id="paneType" hidden>
+      <div class="chips" id="typeChips"></div>
+      <p class="hint">按扩展名匹配，不区分大小写；选中类型的全部文件（含子目录）移动到目标文件夹。可同时勾选多种类型。</p>
+      <div class="row targetRow">
+        <span class="dot">目标文件夹：</span>
+        <span class="dirName empty" id="typeDirName">未选择</span>
+        <button class="btn sm" id="typeDirPick">选择</button>
+      </div>
+    </div>
+
+    <!-- 方式三：后缀名 -->
+    <div class="pane" id="paneExt" hidden>
+      <input type="text" id="extInput" placeholder="如 png, csv, log；多个用逗号或空格分隔，不用写点" />
+      <p class="hint">指定的一个或多个后缀名的全部文件（含子目录）移动到目标文件夹，不区分大小写。</p>
+      <div class="row targetRow">
+        <span class="dot">目标文件夹：</span>
+        <span class="dirName empty" id="extDirName">未选择</span>
+        <button class="btn sm" id="extDirPick">选择</button>
+      </div>
+    </div>
+
+    <!-- 方式四：目录层级 -->
+    <div class="pane" id="paneLevel" hidden>
+      <input type="text" id="levelInput" placeholder="关键词，如 合同；多个用逗号或空格分隔" />
+      <p class="hint">按关键词命中文件后整层搬运：命中文件在源目录根下，只移动该文件本身；命中文件位于下级目录，则该目录整体（含其中全部内容、不论是否命中）保持目录结构移入目标。同一目录命中多个文件只整理一次；嵌套目录命中时按最外层整层处理。需勾选“包含子文件夹”。</p>
+      <div class="row targetRow">
+        <span class="dot">目标文件夹：</span>
+        <span class="dirName empty" id="levelDirName">未选择</span>
+        <button class="btn sm" id="levelDirPick">选择</button>
+      </div>
+    </div>
+
+    <!-- 方式五：同名文件 -->
+    <div class="pane" id="paneSame" hidden>
+      <input type="text" id="sameInput" placeholder="文件名（含扩展名），如 报告.docx" />
+      <p class="hint">在源目录及子目录中递归查找与该文件名同名的全部文件，列出后勾选删除。</p>
+      <div class="warnbox">删除不经回收站、不可恢复，执行前有二次确认。</div>
+    </div>
+
     <div class="row" style="margin-top:12px">
       <label class="chk"><input type="checkbox" id="ignoreCase" checked /> 忽略大小写</label>
       <span class="dot">目标已存在同名文件：</span>
@@ -172,7 +236,7 @@
     <div id="confirmBox" hidden>
       <p id="confirmText"></p>
       <div class="row">
-        <button id="confirmOk" class="btn primary">确认移动</button>
+        <button id="confirmOk" class="btn primary">确认执行</button>
         <button id="confirmCancel" class="btn">取消</button>
       </div>
     </div>
@@ -189,9 +253,9 @@
       <p class="hint" style="margin:0">使用要点</p>
       <ol>
         <li>需用 Chrome 或 Edge 打开本文件，双击即可；其他浏览器不支持读取本地文件夹。</li>
-        <li>规则与文件夹选择自动保存，重开页面后点一次“授权/选择文件夹”即可恢复。</li>
-        <li>移动会改变文件真实位置，执行前先看预览；记录区可复制留档，便于手工复原。</li>
-        <li>目标文件夹不能设在源文件夹的子目录内（扫描时会自动跳过这些目录）。</li>
+        <li>五种方式共用源文件夹；关键词规则与其他四种方式各自独立配置，切换方式后需重新扫描。</li>
+        <li>移动与删除都会改变文件真实状态，执行前先看预览；记录区可复制留档，便于核对。</li>
+        <li>目标文件夹不能与源目录相同；设在源目录内部时，扫描会自动跳过其中内容，这些文件不会被重复整理（预览顶部会标出已跳过的目录）。</li>
       </ol>
     </div>
   </section>
@@ -222,6 +286,22 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2400);
   }
+
+  /* ---------------- 文件类型预设 ---------------- */
+  const PRESETS = [
+    { id:'image',   label:'图片',   exts:['png','jpg','jpeg','gif','bmp','webp','svg','ico','tif','tiff','heic','avif'] },
+    { id:'audio',   label:'音频',   exts:['mp3','wav','flac','aac','ogg','m4a','wma','ape','aiff'] },
+    { id:'video',   label:'视频',   exts:['mp4','avi','mkv','mov','wmv','flv','webm','m4v','ts','rmvb'] },
+    { id:'doc',     label:'文档',   exts:['doc','docx','xls','xlsx','ppt','pptx','pdf','txt','md','csv','rtf','wps','et','dps'] },
+    { id:'archive', label:'压缩包', exts:['zip','rar','7z','tar','gz','bz2','xz','zst','iso'] }
+  ];
+  const MODES = [
+    { id:'keyword', label:'关键词规则' },
+    { id:'type',    label:'按文件类型' },
+    { id:'ext',     label:'按后缀名' },
+    { id:'level',   label:'按目录层级' },
+    { id:'same',    label:'同名文件清理' }
+  ];
 
   /* ---------------- 记忆：IndexedDB 存目录句柄 ---------------- */
   const DB_NAME = 'fileKeywordOrganizer';
@@ -271,24 +351,36 @@
 
   /* ---------------- 状态与本地存储 ---------------- */
   const state = {
+    mode: 'keyword',
     rules: [],
     ignoreCase: true,
     recursive: true,
     conflict: 'rename',
-    sourceName: ''
+    sourceName: '',
+    typeSel: ['image'],
+    extList: '',
+    levelKeywords: '',
+    sameName: '',
+    modeDirs: { type:'', ext:'', level:'' }
   };
   const handles = { source: null, dirs: Object.create(null) };
-  const STORE_KEY = 'fo.state.v1';
+  const STORE_KEY = 'fo.state.v2';
   let saveTimer = null;
 
   function persistNow(){
     try{
       localStorage.setItem(STORE_KEY, JSON.stringify({
+        mode: state.mode,
         rules: state.rules,
         ignoreCase: state.ignoreCase,
         recursive: state.recursive,
         conflict: state.conflict,
-        sourceName: state.sourceName
+        sourceName: state.sourceName,
+        typeSel: state.typeSel,
+        extList: state.extList,
+        levelKeywords: state.levelKeywords,
+        sameName: state.sameName,
+        modeDirs: state.modeDirs
       }));
     } catch(e){ /* 忽略 */ }
   }
@@ -307,10 +399,20 @@
         return { id: r && r.id ? r.id : uid(), keywords: (r && r.keywords) || '', dirName: (r && r.dirName) || '' };
       });
     }
+    if (MODES.some(function(m){ return m.id === o.mode; })) state.mode = o.mode;
     if (typeof o.ignoreCase === 'boolean') state.ignoreCase = o.ignoreCase;
     if (typeof o.recursive === 'boolean') state.recursive = o.recursive;
     if (o.conflict === 'rename' || o.conflict === 'skip') state.conflict = o.conflict;
     if (typeof o.sourceName === 'string') state.sourceName = o.sourceName;
+    if (Array.isArray(o.typeSel) && o.typeSel.length) state.typeSel = o.typeSel.filter(function(id){ return PRESETS.some(function(p){ return p.id === id; }); });
+    if (typeof o.extList === 'string') state.extList = o.extList;
+    if (typeof o.levelKeywords === 'string') state.levelKeywords = o.levelKeywords;
+    if (typeof o.sameName === 'string') state.sameName = o.sameName;
+    if (o.modeDirs && typeof o.modeDirs === 'object'){
+      ['type','ext','level'].forEach(function(k){
+        if (typeof o.modeDirs[k] === 'string') state.modeDirs[k] = o.modeDirs[k];
+      });
+    }
   }
 
   /* ---------------- 权限 ---------------- */
@@ -331,6 +433,10 @@
     const ok = await askPerm(h);
     if (!ok) toast((label || '文件夹') + ' 未获得写入授权');
     return ok;
+  }
+  async function sameEntry(a, b){
+    if (!a || !b) return false;
+    try { return await a.isSameEntry(b); } catch(e){ return false; }
   }
 
   /* ---------------- 渲染：源文件夹 ---------------- */
@@ -359,7 +465,69 @@
     }
   }
 
-  /* ---------------- 渲染：规则表 ---------------- */
+  /* ---------------- 渲染：方式切换 ---------------- */
+  function renderModeTabs(){
+    const box = $('#modeTabs');
+    box.textContent = '';
+    MODES.forEach(function(m){
+      const b = document.createElement('button');
+      b.className = 'pill' + (state.mode === m.id ? ' on' : '');
+      b.textContent = m.label;
+      b.addEventListener('click', function(){ switchMode(m.id); });
+      box.appendChild(b);
+    });
+  }
+  function renderPanes(){
+    const map = { keyword:'#paneKeyword', type:'#paneType', ext:'#paneExt', level:'#paneLevel', same:'#paneSame' };
+    Object.keys(map).forEach(function(id){
+      $(map[id]).hidden = state.mode !== id;
+    });
+  }
+  function renderTypeChips(){
+    const box = $('#typeChips');
+    box.textContent = '';
+    PRESETS.forEach(function(p){
+      const lab = document.createElement('label');
+      lab.className = 'chip';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = state.typeSel.indexOf(p.id) !== -1;
+      cb.addEventListener('change', function(){
+        const i = state.typeSel.indexOf(p.id);
+        if (cb.checked && i === -1) state.typeSel.push(p.id);
+        if (!cb.checked && i !== -1) state.typeSel.splice(i, 1);
+        persistNow();
+        invalidate(true);
+      });
+      const span = document.createElement('span');
+      span.textContent = p.label;
+      lab.title = p.exts.join('、');
+      lab.appendChild(cb);
+      lab.appendChild(span);
+      box.appendChild(lab);
+    });
+  }
+  function renderModeTargets(){
+    [['type','#typeDirName'],['ext','#extDirName'],['level','#levelDirName']].forEach(function(pair){
+      const el = $(pair[1]);
+      const h = handles.dirs[pair[0]];
+      el.textContent = h ? '目录' : '未选择';
+      el.className = 'dirName' + (h ? '' : ' empty');
+      el.title = h ? h.name : '';
+      const btn = $( {type:'#typeDirPick', ext:'#extDirPick', level:'#levelDirPick'}[pair[0]] );
+      if (btn) btn.textContent = h ? '更换' : '选择';
+    });
+  }
+  function switchMode(id){
+    state.mode = id;
+    persistNow();
+    renderModeTabs();
+    renderPanes();
+    invalidate(true);
+    refreshButtons();
+  }
+
+  /* ---------------- 渲染：关键词规则表 ---------------- */
   function makeOpBtn(text, disabled, handler, extra){
     const b = document.createElement('button');
     b.className = 'btn sm' + (extra ? ' ' + extra : '');
@@ -481,6 +649,21 @@
     }
   }
 
+  async function pickModeDir(kind){
+    if (!window.showDirectoryPicker){ toast('当前浏览器不支持选择本地文件夹，请用 Chrome 或 Edge 打开'); return; }
+    try{
+      const h = await window.showDirectoryPicker({ id: 'fo-target', mode: 'readwrite' });
+      handles.dirs[kind] = h;
+      state.modeDirs[kind] = h.name;
+      await idbSet('dir:' + kind, h);
+      persistNow();
+      renderModeTargets();
+      invalidate(true);
+    } catch(e){
+      if (e && e.name !== 'AbortError') toast('选择文件夹失败：' + e.message);
+    }
+  }
+
   /* ---------------- 匹配 ---------------- */
   function splitKeywords(text){
     return String(text || '').split(/[,，;；、\s]+/).map(function(s){ return s.trim(); }).filter(Boolean);
@@ -495,27 +678,48 @@
     }
     return null;
   }
+  function extOf(name){
+    const dot = name.lastIndexOf('.');
+    if (dot <= 0 || dot === name.length - 1) return '';
+    return name.slice(dot + 1).toLowerCase();
+  }
+  function splitExts(text){
+    return String(text || '').split(/[,，;；、\s.]+/).map(function(s){ return s.trim().toLowerCase(); }).filter(Boolean);
+  }
+  function presetExtSet(ids){
+    const set = Object.create(null);
+    PRESETS.forEach(function(p){
+      if (ids.indexOf(p.id) !== -1) p.exts.forEach(function(e){ set[e] = true; });
+    });
+    return set;
+  }
 
   /* ---------------- 扫描 ---------------- */
   let scan = null;
   let busyNow = false;
 
-  async function collectFiles(dir, recursive, exclude){
+  async function collectFiles(dir, recursive, exclude, top, skipped){
     const out = [];
+    const topHandle = top || null;
     for await (const entry of dir.values()){
       if (entry.kind === 'file'){
-        out.push({ handle: entry, parent: dir, name: entry.name, rel: entry.name });
+        out.push({ handle: entry, parent: dir, name: entry.name, rel: entry.name,
+                   topHandle: topHandle, topName: topHandle ? topHandle.name : null });
       } else if (recursive){
         let skip = false;
         for (let i = 0; i < exclude.length; i++){
-          try{
-            if (exclude[i] && await entry.isSameEntry(exclude[i])){ skip = true; break; }
-          } catch(e){ /* 忽略 */ }
+          if (exclude[i] && (await sameEntry(entry, exclude[i]))){
+            skip = true;
+            if (skipped) skipped.push(entry.name);
+            break;
+          }
         }
         if (skip) continue;
-        const sub = await collectFiles(entry, recursive, exclude);
+        const childTop = topHandle || entry;
+        const sub = await collectFiles(entry, recursive, exclude, childTop, skipped);
         for (let i = 0; i < sub.length; i++){
-          out.push({ handle: sub[i].handle, parent: sub[i].parent, name: sub[i].name, rel: entry.name + '\\' + sub[i].rel });
+          out.push({ handle: sub[i].handle, parent: sub[i].parent, name: sub[i].name,
+                     rel: entry.name + '\\' + sub[i].rel, topHandle: sub[i].topHandle, topName: sub[i].topName });
         }
       }
     }
@@ -539,7 +743,10 @@
     if (busyNow) return;
     const hasSrc = !!handles.source;
     const b = $('#moveBtn');
-    if (b) b.disabled = !(scan && scan.plan.length);
+    if (b){
+      b.textContent = state.mode === 'same' ? '删除选中文件' : '开始移动';
+      b.disabled = !(scan && scan.items && actionableCount() > 0);
+    }
     const s = $('#scanBtn');
     if (s) s.disabled = !hasSrc;
     const a = $('#addRule');
@@ -548,19 +755,36 @@
       a.title = hasSrc ? '' : '请先选择源目录';
     }
   }
+  function actionableCount(){
+    if (!scan) return 0;
+    if (scan.mode === 'same') return scan.items.filter(function(it){ return it.checked; }).length;
+    return scan.items.length;
+  }
 
   async function runScan(){
     if (!handles.source){ toast('请先选择源文件夹'); return; }
     if (!(await ensureRW(handles.source, '源文件夹'))) return;
 
-    const usable = [];
-    for (const rule of state.rules){
-      const h = handles.dirs[rule.id];
-      if (!h) continue;
-      if (!(await ensureRW(h, rule.dirName || '目标文件夹'))) continue;
-      usable.push({ rule: rule, handle: h });
+    let targets = [];
+    if (state.mode === 'keyword'){
+      let srcConflict = 0;
+      for (const rule of state.rules){
+        const h = handles.dirs[rule.id];
+        if (!h) continue;
+        if (await sameEntry(h, handles.source)){ srcConflict++; continue; }
+        if (!(await ensureRW(h, rule.dirName || '目标文件夹'))) continue;
+        targets.push({ handle: h, name: rule.dirName || '', rule: rule });
+      }
+      if (srcConflict) toast('有 ' + srcConflict + ' 条规则的目标文件夹与源目录相同，已忽略；移动到源目录自身没有意义');
+      if (!targets.length){ toast('至少为一条规则选择目标文件夹'); return; }
+    } else if (state.mode === 'type' || state.mode === 'ext' || state.mode === 'level'){
+      const kind = state.mode;
+      const h = handles.dirs[kind];
+      if (!h){ toast('请先选择目标文件夹'); return; }
+      if (!(await ensureRW(h, state.modeDirs[kind] || '目标文件夹'))) return;
+      if (await sameEntry(h, handles.source)){ toast('目标文件夹不能与源目录相同'); return; }
+      targets.push({ handle: h, name: state.modeDirs[kind] || '' });
     }
-    if (!usable.length){ toast('至少为一条规则选择目标文件夹'); return; }
 
     setBusy(true, '正在扫描…');
     $('#previewBox').textContent = '';
@@ -570,8 +794,10 @@
     $('#previewBox').appendChild(p);
 
     try{
-      const files = await collectFiles(handles.source, state.recursive, usable.map(function(x){ return x.handle; }));
-      buildPlan(files, usable);
+      const exclude = targets.map(function(x){ return x.handle; });
+      const skippedDirs = [];
+      const files = await collectFiles(handles.source, state.recursive, exclude, null, skippedDirs);
+      buildPlan(files, targets, skippedDirs);
     } catch(e){
       toast('扫描失败：' + e.message);
       $('#previewBox').textContent = '';
@@ -580,29 +806,102 @@
     }
   }
 
-  function buildPlan(files, usable){
-    const groups = usable.map(function(x){ return { rule: x.rule, handle: x.handle, items: [] }; });
-    const unmatched = [];
-    for (const f of files){
-      let hitGroup = null;
-      let hitKw = null;
+  function buildPlan(files, targets, skippedDirs){
+    const mode = state.mode;
+    const items = [];
+    const meta = { mode: mode, files: files, skippedTargets: skippedDirs || [] };
+
+    if (mode === 'keyword'){
+      const groups = targets.map(function(x){ return { rule: x.rule, handle: x.handle, targetName: x.name, items: [] }; });
+      const unmatched = [];
+      for (const f of files){
+        let hit = null, hitKw = null;
+        for (const g of groups){
+          const kw = matchKeywords(f.name, g.rule.keywords);
+          if (kw !== null){ hit = g; hitKw = kw; break; }
+        }
+        if (hit){
+          const it = { kind: 'file', file: f, target: hit.handle, targetName: hit.targetName, label: splitKeywords(hit.rule.keywords).join('、') || '（空）' };
+          hit.items.push(it); items.push(it);
+        } else {
+          unmatched.push(f);
+        }
+      }
+      meta.groups = groups;
+      meta.unmatched = unmatched;
+    } else if (mode === 'type' || mode === 'ext'){
+      const extSet = mode === 'type' ? presetExtSet(state.typeSel) : (function(){
+        const s = Object.create(null);
+        splitExts(state.extList).forEach(function(e){ s[e] = true; });
+        return s;
+      })();
+      if (mode === 'type' && !Object.keys(extSet).length){ toast('至少选择一种文件类型'); scan = null; renderPreview(); refreshButtons(); return; }
+      if (mode === 'ext' && !Object.keys(extSet).length){ toast('请填写后缀名'); scan = null; renderPreview(); refreshButtons(); return; }
+      const t = targets[0];
+      const matched = [];
+      for (const f of files){
+        if (extSet[extOf(f.name)]){
+          const it = { kind: 'file', file: f, target: t.handle, targetName: t.name, label: mode === 'type' ? '文件类型' : '后缀名' };
+          items.push(it); matched.push(f);
+        }
+      }
+      meta.extSet = extSet;
+      meta.matched = matched;
+      meta.targetName = t.name;
+    } else if (mode === 'level'){
+      if (!splitKeywords(state.levelKeywords).length){ toast('请填写关键词'); scan = null; renderPreview(); refreshButtons(); return; }
+      const t = targets[0];
+      const matched = files.filter(function(f){ return matchKeywords(f.name, state.levelKeywords) !== null; });
+      const direct = [];
+      const groupMap = new Map();
+      for (const f of matched){
+        if (f.rel.indexOf('\\') === -1){
+          direct.push(f);
+        } else {
+          const cut = f.rel.lastIndexOf('\\');
+          const relPath = f.rel.slice(0, cut);
+          if (!groupMap.has(f.parent)) groupMap.set(f.parent, { dirHandle: f.parent, relPath: relPath, files: [] });
+          const g = groupMap.get(f.parent);
+          if (g.relPath !== relPath) { /* 同一父目录必然同一路径 */ }
+          g.files.push(f);
+        }
+      }
+      // 按路径从浅到深排序，去掉被更外层目录包含的分组（内容随外层整体搬运）
+      const groups = Array.from(groupMap.values()).sort(function(a, b){
+        return a.relPath.split('\\').length - b.relPath.split('\\').length || a.relPath.localeCompare(b.relPath);
+      });
+      const kept = [];
       for (const g of groups){
-        const kw = matchKeywords(f.name, g.rule.keywords);
-        if (kw !== null){ hitGroup = g; hitKw = kw; break; }
+        const covered = kept.some(function(k){ return g.relPath.indexOf(k.relPath + '\\') === 0; });
+        if (!covered) kept.push(g);
       }
-      if (hitGroup){
-        hitGroup.items.push({ handle: f.handle, parent: f.parent, name: f.name, rel: f.rel, kw: hitKw });
-      } else {
-        unmatched.push(f);
+      for (const f of direct){
+        items.push({ kind: 'file', file: f, target: t.handle, targetName: t.name, label: '直接移动' });
       }
+      for (const g of kept){
+        items.push({ kind: 'dir', dirHandle: g.dirHandle, relPath: g.relPath, target: t.handle, targetName: t.name, count: g.files.length });
+      }
+      meta.direct = direct;
+      meta.groups = kept;
+      meta.dropped = groups.length - kept.length;
+      meta.matchedCount = matched.length;
+      meta.targetName = t.name;
+    } else if (mode === 'same'){
+      const name = String(state.sameName || '').trim();
+      if (!name){ toast('请填写要查找的文件名'); scan = null; renderPreview(); refreshButtons(); return; }
+      const want = state.ignoreCase ? name.toLowerCase() : name;
+      const found = files.filter(function(f){
+        const n = state.ignoreCase ? f.name.toLowerCase() : f.name;
+        return n === want;
+      });
+      const its = found.map(function(f){
+        return { kind: 'delete', file: f, checked: true };
+      });
+      items.push.apply(items, its);
+      meta.found = found;
     }
-    const plan = [];
-    for (const g of groups){
-      for (const it of g.items){
-        plan.push({ file: it, rule: g.rule, target: g.handle });
-      }
-    }
-    scan = { files: files, groups: groups, unmatched: unmatched, plan: plan };
+
+    scan = Object.assign({ items: items }, meta);
     renderPreview();
     refreshButtons();
   }
@@ -612,29 +911,14 @@
     scan = null;
     renderPreview();
     refreshButtons();
-    if (had && !silent) toast('规则或文件夹已变更，请重新扫描');
+    if (had && !silent) toast('配置已变更，请重新扫描');
   }
 
   /* ---------------- 预览渲染 ---------------- */
-  function renderPreview(){
-    const box = $('#previewBox');
-    box.textContent = '';
-    if (!scan){
-      const p = document.createElement('p');
-      p.className = 'hint';
-      p.textContent = '选择源文件夹并配置规则后，点“扫描并预览”。预览不改动任何文件。';
-      box.appendChild(p);
-      return;
-    }
-
-    const stats = document.createElement('div');
-    stats.className = 'stats';
-    const statData = [
-      ['扫描文件', scan.files.length],
-      ['将移动', scan.plan.length],
-      ['未命中', scan.unmatched.length]
-    ];
-    statData.forEach(function(pair){
+  function makeStats(list){
+    const box = document.createElement('div');
+    box.className = 'stats';
+    list.forEach(function(pair){
       const d = document.createElement('div');
       d.className = 'stat';
       const b = document.createElement('b');
@@ -643,84 +927,195 @@
       s.textContent = pair[0];
       d.appendChild(b);
       d.appendChild(s);
-      stats.appendChild(d);
+      box.appendChild(d);
     });
-    box.appendChild(stats);
-
+    return box;
+  }
+  function makeTable(headList, rows){
     const table = document.createElement('table');
     const thead = document.createElement('thead');
     const thr = document.createElement('tr');
-    ['优先级', '关键词', '目标文件夹', '命中'].forEach(function(t, idx){
+    headList.forEach(function(t, idx){
       const th = document.createElement('th');
       th.textContent = t;
-      if (idx === 3) th.style.textAlign = 'right';
+      if (idx === headList.length - 1) th.style.textAlign = 'right';
       thr.appendChild(th);
     });
     thead.appendChild(thr);
     table.appendChild(thead);
     const tbody = document.createElement('tbody');
-    scan.groups.forEach(function(g, i){
+    rows.forEach(function(cells){
       const tr = document.createElement('tr');
-      const td1 = document.createElement('td');
-      td1.className = 'idx';
-      td1.textContent = String(i + 1).padStart(2, '0');
-      const td2 = document.createElement('td');
-      td2.textContent = splitKeywords(g.rule.keywords).join('、') || '（空）';
-      const td3 = document.createElement('td');
-      td3.textContent = '目录';
-      td3.title = g.rule.dirName || '';
-      const td4 = document.createElement('td');
-      td4.textContent = String(g.items.length);
-      td4.style.textAlign = 'right';
-      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+      cells.forEach(function(c, i){
+        const td = document.createElement('td');
+        td.textContent = c;
+        if (i === 0) td.className = 'idx';
+        if (i === cells.length - 1) td.style.textAlign = 'right';
+        tr.appendChild(td);
+      });
       tbody.appendChild(tr);
     });
     table.appendChild(tbody);
-    box.appendChild(table);
-
-    scan.groups.forEach(function(g, i){
-      if (!g.items.length) return;
-      const details = document.createElement('details');
-      const summary = document.createElement('summary');
-      summary.textContent = '第 ' + (i + 1) + ' 条规则命中文件（' + g.items.length + '）';
-      details.appendChild(summary);
-      const ul = document.createElement('ul');
-      g.items.slice(0, 300).forEach(function(it){
-        const li = document.createElement('li');
-        li.textContent = it.rel + (it.kw ? '  ← ' + it.kw : '');
-        ul.appendChild(li);
-      });
-      if (g.items.length > 300){
-        const li = document.createElement('li');
-        li.textContent = '……其余 ' + (g.items.length - 300) + ' 个文件未展开';
-        ul.appendChild(li);
-      }
-      details.appendChild(ul);
-      box.appendChild(details);
+    return table;
+  }
+  function makeDetails(title, lines, limit){
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = title;
+    details.appendChild(summary);
+    const ul = document.createElement('ul');
+    lines.slice(0, limit || 300).forEach(function(t){
+      const li = document.createElement('li');
+      li.textContent = t;
+      ul.appendChild(li);
     });
+    if (lines.length > (limit || 300)){
+      const li = document.createElement('li');
+      li.textContent = '……其余 ' + (lines.length - (limit || 300)) + ' 项未展开';
+      ul.appendChild(li);
+    }
+    details.appendChild(ul);
+    return details;
+  }
 
-    if (scan.unmatched.length){
-      const details = document.createElement('details');
-      const summary = document.createElement('summary');
-      summary.textContent = '未命中文件（' + scan.unmatched.length + '），保持原位';
-      details.appendChild(summary);
-      const ul = document.createElement('ul');
-      scan.unmatched.slice(0, 300).forEach(function(f){
-        const li = document.createElement('li');
-        li.textContent = f.rel;
-        ul.appendChild(li);
+  function renderPreview(){
+    const box = $('#previewBox');
+    box.textContent = '';
+    if (!scan){
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = '选择源文件夹并配置整理方式后，点“扫描并预览”。预览不改动任何文件。';
+      box.appendChild(p);
+      return;
+    }
+
+    if (scan.skippedTargets && scan.skippedTargets.length && scan.mode !== 'same'){
+      const tip = document.createElement('p');
+      tip.className = 'hint';
+      tip.textContent = '扫描已自动跳过 ' + scan.skippedTargets.length + ' 个位于源目录内的目标目录（' + scan.skippedTargets.join('、') + '），其中文件不参与命中。';
+      box.appendChild(tip);
+    }
+
+    if (scan.mode === 'keyword'){
+      box.appendChild(makeStats([
+        ['扫描文件', scan.files.length],
+        ['将移动', scan.items.length],
+        ['未命中', scan.unmatched.length]
+      ]));
+      box.appendChild(makeTable(['优先级','关键词','目标文件夹','命中'], scan.groups.map(function(g, i){
+        return [String(i + 1).padStart(2, '0'), splitKeywords(g.rule.keywords).join('、') || '（空）', '目录', String(g.items.length)];
+      })));
+      scan.groups.forEach(function(g, i){
+        if (!g.items.length) return;
+        box.appendChild(makeDetails('第 ' + (i + 1) + ' 条规则命中文件（' + g.items.length + '）',
+          g.items.map(function(it){ return it.file.rel; })));
       });
-      if (scan.unmatched.length > 300){
-        const li = document.createElement('li');
-        li.textContent = '……其余 ' + (scan.unmatched.length - 300) + ' 个文件未展开';
-        ul.appendChild(li);
+      if (scan.unmatched.length){
+        box.appendChild(makeDetails('未命中文件（' + scan.unmatched.length + '），保持原位',
+          scan.unmatched.map(function(f){ return f.rel; })));
       }
-      details.appendChild(ul);
-      box.appendChild(details);
+    } else if (scan.mode === 'type' || scan.mode === 'ext'){
+      const label = scan.mode === 'type'
+        ? PRESETS.filter(function(p){ return state.typeSel.indexOf(p.id) !== -1; }).map(function(p){ return p.label; }).join('、')
+        : splitExts(state.extList).join('、');
+      box.appendChild(makeStats([
+        ['扫描文件', scan.files.length],
+        ['将移动', scan.items.length],
+        ['其他文件', scan.files.length - scan.items.length]
+      ]));
+      box.appendChild(makeTable(['匹配条件','目标文件夹','命中'], [[label || '（未配置）', '目录', String(scan.items.length)]]));
+      if (scan.items.length){
+        box.appendChild(makeDetails('命中文件（' + scan.items.length + '）',
+          scan.items.map(function(it){ return it.file.rel; })));
+      }
+    } else if (scan.mode === 'level'){
+      box.appendChild(makeStats([
+        ['命中文件', scan.matchedCount],
+        ['直移文件', scan.direct.length],
+        ['整层目录', scan.groups.length]
+      ]));
+      const rows = scan.groups.map(function(g, i){
+        return [String(i + 1).padStart(2, '0'), g.relPath, '目录', String(g.files.length)];
+      });
+      if (scan.direct.length) rows.unshift(['—', '（源目录根下命中，直接移动）', '目录', String(scan.direct.length)]);
+      box.appendChild(makeTable(['序号','命中文件所在目录','目标文件夹','命中文件数'], rows));
+      if (scan.direct.length){
+        box.appendChild(makeDetails('直接移动的文件（' + scan.direct.length + '）',
+          scan.direct.map(function(f){ return f.rel; })));
+      }
+      scan.groups.forEach(function(g, i){
+        box.appendChild(makeDetails('整层搬运 ' + g.relPath + '（其中命中 ' + g.files.length + ' 个，目录全部内容随行）',
+          [g.relPath + '\\… 目录整体移动，保持内部结构']));
+      });
+      if (scan.dropped){
+        const p = document.createElement('p');
+        p.className = 'hint';
+        p.textContent = '另有 ' + scan.dropped + ' 个命中文件所在目录嵌套在上述目录内部，其内容随外层目录一起搬运，不再单独处理。';
+        box.appendChild(p);
+      }
+    } else if (scan.mode === 'same'){
+      const checked = scan.items.filter(function(it){ return it.checked; }).length;
+      box.appendChild(makeStats([
+        ['扫描文件', scan.files.length],
+        ['同名文件', scan.items.length],
+        ['已勾选', checked]
+      ]));
+      const bar = document.createElement('div');
+      bar.className = 'row';
+      bar.style.marginBottom = '8px';
+      const all = document.createElement('button');
+      all.className = 'btn sm';
+      all.textContent = '全选';
+      all.addEventListener('click', function(){
+        scan.items.forEach(function(it){ it.checked = true; });
+        renderPreview();
+      });
+      const none = document.createElement('button');
+      none.className = 'btn sm';
+      none.textContent = '全不选';
+      none.addEventListener('click', function(){
+        scan.items.forEach(function(it){ it.checked = false; });
+        renderPreview();
+      });
+      bar.appendChild(all);
+      bar.appendChild(none);
+      const tip = document.createElement('span');
+      tip.className = 'dot';
+      tip.textContent = '勾选要删除的文件';
+      bar.appendChild(tip);
+      box.appendChild(bar);
+
+      if (!scan.items.length){
+        const p = document.createElement('p');
+        p.className = 'hint';
+        p.textContent = '未找到同名文件。';
+        box.appendChild(p);
+        return;
+      }
+      const list = document.createElement('div');
+      scan.items.forEach(function(it){
+        const line = document.createElement('div');
+        line.className = 'ckline';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = it.checked;
+        cb.addEventListener('change', function(){
+          it.checked = cb.checked;
+          refreshButtons();
+          const st = box.querySelectorAll('.stat span');
+          if (st[2]) st[2].parentNode.querySelector('b').textContent = String(scan.items.filter(function(x){ return x.checked; }).length);
+        });
+        const sp = document.createElement('span');
+        sp.textContent = it.file.rel;
+        line.appendChild(cb);
+        line.appendChild(sp);
+        list.appendChild(line);
+      });
+      box.appendChild(list);
     }
   }
 
-  /* ---------------- 移动 ---------------- */
+  /* ---------------- 执行：底层操作 ---------------- */
   async function existsIn(dir, name){
     try{
       await dir.getFileHandle(name);
@@ -730,7 +1125,15 @@
       return true;
     }
   }
-
+  async function dirExistsIn(dir, name){
+    try{
+      await dir.getDirectoryHandle(name);
+      return true;
+    } catch(e){
+      if (e && e.name === 'NotFoundError') return false;
+      return true;
+    }
+  }
   async function uniqueName(dir, name){
     const dot = name.lastIndexOf('.');
     const base = dot > 0 ? name.slice(0, dot) : name;
@@ -741,13 +1144,23 @@
     }
     throw new Error('无法生成不重名的文件名');
   }
+  async function uniqueDirName(dir, name){
+    for (let i = 1; i < 1000; i++){
+      const cand = name + ' (' + i + ')';
+      if (!(await dirExistsIn(dir, cand))) return cand;
+    }
+    throw new Error('无法生成不重名的文件夹名');
+  }
+  async function ensurePath(root, segments){
+    let d = root;
+    for (let i = 0; i < segments.length; i++){
+      d = await d.getDirectoryHandle(segments[i], { create: true });
+    }
+    return d;
+  }
 
   async function moveOne(file, target){
-    if (file.parent && typeof file.parent.isSameEntry === 'function'){
-      try{
-        if (await file.parent.isSameEntry(target)) return { status: 'skipped', msg: '已在目标文件夹' };
-      } catch(e){ /* 忽略 */ }
-    }
+    if (await sameEntry(file.parent, target)) return { status: 'skipped', msg: '已在目标文件夹' };
 
     let finalName = file.name;
     if (await existsIn(target, finalName)){
@@ -780,6 +1193,76 @@
     return { status: 'copied', name: finalName };
   }
 
+  async function copyDirContents(srcDir, destDir){
+    const entries = [];
+    for await (const entry of srcDir.values()) entries.push(entry);
+    for (const entry of entries){
+      if (entry.kind === 'file'){
+        let fname = entry.name;
+        if (await existsIn(destDir, fname)){
+          if (state.conflict === 'skip') continue;
+          fname = await uniqueName(destDir, fname);
+        }
+        const srcFile = await entry.getFile();
+        const dest = await destDir.getFileHandle(fname, { create: true });
+        let writable = null;
+        try{
+          writable = await dest.createWritable();
+          await writable.write(srcFile);
+          await writable.close();
+          writable = null;
+        } catch(e){
+          if (writable){ try{ await writable.abort(); } catch(x){} }
+          throw e;
+        }
+      } else {
+        const sub = await destDir.getDirectoryHandle(entry.name, { create: true });
+        await copyDirContents(entry, sub);
+      }
+    }
+  }
+  async function removeRecursive(dir){
+    const entries = [];
+    for await (const entry of dir.values()) entries.push(entry);
+    for (const entry of entries){
+      try{
+        await dir.removeEntry(entry.name, { recursive: true });
+      } catch(e){
+        if (entry.kind === 'directory'){
+          await removeRecursive(entry);
+          await dir.removeEntry(entry.name);
+        } else {
+          throw e;
+        }
+      }
+    }
+  }
+  async function moveDirInto(srcDir, target, name){
+    let finalName = name;
+    if (await dirExistsIn(target, finalName)){
+      if (state.conflict === 'skip') return { status: 'skipped', msg: '目标已有同名文件夹' };
+      finalName = await uniqueDirName(target, name);
+    }
+    if (typeof srcDir.move === 'function'){
+      try{
+        await srcDir.move(target, finalName);
+        return { status: 'moved', name: finalName };
+      } catch(e){
+        if (e && e.name === 'AbortError') throw e;
+      }
+    }
+    const destDir = await target.getDirectoryHandle(finalName, { create: true });
+    await copyDirContents(srcDir, destDir);
+    await removeRecursive(srcDir);
+    return { status: 'copied', name: finalName };
+  }
+
+  async function deleteOne(item){
+    await item.file.parent.removeEntry(item.file.name);
+    return { status: 'deleted' };
+  }
+
+  /* ---------------- 执行：计划 ---------------- */
   const logLines = [];
   function pushLog(kind, text, className){
     const row = document.createElement('div');
@@ -800,20 +1283,21 @@
   }
 
   function showConfirm(){
-    if (!scan || !scan.plan.length){ toast('没有可移动的文件'); return; }
-    const dirs = new Set();
-    scan.plan.forEach(function(p){ dirs.add(p.rule.dirName || '未命名'); });
-    const emptyRules = scan.groups.filter(function(g){ return !splitKeywords(g.rule.keywords).length; });
-    let text = '将把 ' + scan.plan.length + ' 个文件移动到 ' + dirs.size + ' 个文件夹，未命中的 '
-      + scan.unmatched.length + ' 个文件保持原位。';
-    if (state.conflict === 'skip') text += ' 目标已有同名文件时跳过。';
-    else text += ' 目标已有同名文件时自动加序号。';
-    if (emptyRules.length) text += ' 有 ' + emptyRules.length + ' 条规则未填关键词，不会命中任何文件。';
+    if (!scan){ toast('没有可处理的文件'); return; }
+    const n = actionableCount();
+    if (!n){ toast('没有可处理的文件'); return; }
+    let text;
+    if (scan.mode === 'same'){
+      text = '将永久删除 ' + n + ' 个同名文件，不经回收站、不可恢复。确认删除？';
+    } else {
+      text = '将处理 ' + n + ' 个对象（含整层目录时目录内全部内容随之移动），未命中的文件保持原位。';
+      if (state.conflict === 'skip') text += ' 目标已有同名文件时跳过。';
+      else text += ' 目标已有同名文件时自动加序号。';
+    }
     $('#confirmText').textContent = text;
     $('#confirmBox').hidden = false;
     $('#moveBtn').disabled = true;
   }
-
   function hideConfirm(){
     $('#confirmBox').hidden = true;
     refreshButtons();
@@ -821,35 +1305,55 @@
 
   async function executePlan(){
     hideConfirm();
-    const items = scan.plan.slice();
+    let items;
+    if (scan.mode === 'same'){
+      items = scan.items.filter(function(it){ return it.checked; });
+      if (!items.length){ toast('未勾选任何文件'); return; }
+    } else {
+      items = scan.items.slice();
+    }
     let ok = 0, skipped = 0, failed = 0;
 
     $('#logWrap').hidden = false;
     $('#clearLog').hidden = false;
     $('#progressWrap').hidden = false;
     $('#progressBar').style.width = '0%';
-    setBusy(true, '正在移动…');
+    setBusy(true, scan.mode === 'same' ? '正在删除…' : '正在移动…');
 
     for (let i = 0; i < items.length; i++){
       const item = items[i];
       try{
-        const res = await moveOne(item.file, item.target);
-        const dirLabel = item.rule.dirName || '目标文件夹';
-        if (res.status === 'skipped'){
-          skipped++;
-          pushLog('跳过', item.file.rel + ' → ' + dirLabel + '（' + res.msg + '）', 'skip');
-        } else if (res.status === 'copied'){
+        if (item.kind === 'file'){
+          const res = await moveOne(item.file, item.target);
+          if (res.status === 'skipped'){
+            skipped++;
+            pushLog('跳过', item.file.rel + ' → ' + (item.targetName || '目标') + '（' + res.msg + '）', 'skip');
+          } else {
+            ok++;
+            const note = res.name !== item.file.name ? '（重命名为 ' + res.name + '）' : '';
+            pushLog('已移动', item.file.rel + ' → ' + (item.targetName || '目标') + note, 'ok');
+          }
+        } else if (item.kind === 'dir'){
+          const segs = item.relPath.split('\\');
+          const dirName = segs[segs.length - 1];
+          const destParent = await ensurePath(item.target, segs.slice(0, -1));
+          const res = await moveDirInto(item.dirHandle, destParent, dirName);
+          if (res.status === 'skipped'){
+            skipped++;
+            pushLog('跳过', item.relPath + ' → ' + (item.targetName || '目标') + '（' + res.msg + '）', 'skip');
+          } else {
+            ok++;
+            const note = res.name !== dirName ? '（重命名为 ' + res.name + '）' : '';
+            pushLog('已整理目录', item.relPath + ' → ' + (item.targetName || '目标') + '\\…' + note, 'ok');
+          }
+        } else if (item.kind === 'delete'){
+          await deleteOne(item);
           ok++;
-          const note = res.name !== item.file.name ? '（重命名为 ' + res.name + '）' : '';
-          pushLog('已移动', item.file.rel + ' → ' + dirLabel + note, 'ok');
-        } else {
-          ok++;
-          const note = res.name !== item.file.name ? '（重命名为 ' + res.name + '）' : '';
-          pushLog('已移动', item.file.rel + ' → ' + dirLabel + note, 'ok');
+          pushLog('已删除', item.file.rel, 'ok');
         }
       } catch(e){
         failed++;
-        pushLog('失败', item.file.rel + '（' + (e && e.message ? e.message : '未知错误') + '）', 'fail');
+        pushLog('失败', (item.kind === 'dir' ? item.relPath : item.file.rel) + '（' + (e && e.message ? e.message : '未知错误') + '）', 'fail');
       }
       const pct = Math.round(((i + 1) / items.length) * 100);
       $('#progressBar').style.width = pct + '%';
@@ -888,17 +1392,35 @@
       persistNow();
       invalidate(true);
     });
-
     $('#ignoreCase').addEventListener('change', function(){
       state.ignoreCase = $('#ignoreCase').checked;
       persistNow();
       invalidate(true);
     });
-
     $('#conflict').addEventListener('change', function(){
       state.conflict = $('#conflict').value;
       persistNow();
     });
+
+    $('#extInput').addEventListener('input', function(){
+      state.extList = $('#extInput').value;
+      persist();
+      invalidate(true);
+    });
+    $('#levelInput').addEventListener('input', function(){
+      state.levelKeywords = $('#levelInput').value;
+      persist();
+      invalidate(true);
+    });
+    $('#sameInput').addEventListener('input', function(){
+      state.sameName = $('#sameInput').value;
+      persist();
+      invalidate(true);
+    });
+
+    $('#typeDirPick').addEventListener('click', function(){ pickModeDir('type'); });
+    $('#extDirPick').addEventListener('click', function(){ pickModeDir('ext'); });
+    $('#levelDirPick').addEventListener('click', function(){ pickModeDir('level'); });
 
     $('#scanBtn').addEventListener('click', runScan);
     $('#moveBtn').addEventListener('click', showConfirm);
@@ -937,6 +1459,9 @@
     $('#ignoreCase').checked = state.ignoreCase;
     $('#recursive').checked = state.recursive;
     $('#conflict').value = state.conflict;
+    $('#extInput').value = state.extList;
+    $('#levelInput').value = state.levelKeywords;
+    $('#sameInput').value = state.sameName;
 
     if (!window.showDirectoryPicker){
       const warn = document.createElement('div');
@@ -951,6 +1476,10 @@
     }
 
     bind();
+    renderModeTabs();
+    renderPanes();
+    renderTypeChips();
+    renderModeTargets();
     renderRules();
     renderPreview();
     refreshButtons();
@@ -969,7 +1498,15 @@
         rule.dirName = h.name;
       }
     }
+    for (const kind of ['type','ext','level']){
+      const h = await idbGet('dir:' + kind);
+      if (h){
+        handles.dirs[kind] = h;
+        state.modeDirs[kind] = h.name;
+      }
+    }
     renderRules();
+    renderModeTargets();
     refreshButtons();
   }
 
